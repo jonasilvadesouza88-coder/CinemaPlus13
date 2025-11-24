@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CinemaPlus - Login</title>
+
+<style>
+/* FUNDO E FONTES */
+html, body {
+    margin: 0;
+    padding: 0;
+    background-color: #0d0d0d;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+/* HEADER */
+header {
+    background-color: #000;
+    padding: 15px;
+    text-align: center;
+    font-size: 26px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: #ff0000;
+}
+
+/* LOGIN */
+#authContainer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+}
+
+/* INPUTS */
+input, button {
+    width: 80%;
+    padding: 12px;
+    margin: 10px 0;
+    border-radius: 8px;
+    font-size: 16px;
+    border: none;
+}
+
+button {
+    background-color: #ff0000;
+    color: white;
+    cursor: pointer;
+}
+button:hover { background-color: #cc0000; }
+
+/* FILMES */
+#movies {
+    display: none;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 15px;
+    padding: 20px;
+}
+
+.movie {
+    background: #111;
+    border-radius: 10px;
+    overflow: hidden;
+    transition: 0.2s;
+}
+.movie:hover { transform: scale(1.05); }
+.movie img { width: 100%; height: 220px; object-fit: cover; }
+.movie-title { padding: 10px; text-align: center; }
+
+/* BUTTON ADMIN */
+#adminBtn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #ff0000;
+    color: white;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    font-size: 30px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+/* PAINEL ADMIN */
+#adminPanel {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.95);
+    overflow-y: auto;
+    padding: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<header>🎬 CinemaPlus</header>
+
+<div id="authContainer">
+    <h2>Login / Registro</h2>
+    <input id="email" placeholder="Seu e-mail">
+    <input id="password" type="password" placeholder="Senha">
+    <button onclick="registerUser()">Registrar</button>
+    <button onclick="loginUser()">Entrar</button>
+</div>
+
+<input type="text" id="searchBar" placeholder="Pesquisar filme..." style="display:none" oninput="filterMovies()">
+<div id="movies"></div>
+
+<div id="adminBtn" onclick="openAdmin()">+</div>
+
+<!-- PAINEL ADMIN -->
+<div id="adminPanel">
+    <h2>Painel Admin</h2>
+
+    <h3>Adicionar Filme</h3>
+    <input id="title" placeholder="Título do Filme">
+    <input id="image" placeholder="URL da imagem">
+    <input id="link" placeholder="Link do vídeo">
+    <button onclick="addMovie()">Adicionar Filme</button>
+
+    <h3>Filmes cadastrados</h3>
+    <div id="adminMoviesContainer"></div>
+
+    <button onclick="closeAdmin()" style="margin-top:20px;background:#444">Fechar</button>
+</div>
+
+<!-- FIREBASE -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* 🔥 CONFIG DO SEU PROJETO */
+const firebaseConfig = {
+  apiKey: "AIzaSyATrXj1gpBlZ0iN16WivHZC4hewBrCA_-o",
+  authDomain: "cinemaplus-6b09f.firebaseapp.com",
+  projectId: "cinemaplus-6b09f",
+  storageBucket: "cinemaplus-6b09f.firebasestorage.app",
+  messagingSenderId: "485111238020",
+  appId: "1:485111238020:web:1fee238d31ce9ddf3be1d1"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+/* LOGIN */
+async function registerUser(){
+    const email = document.getElementById("email").value;
+    const pass = document.getElementById("password").value;
+
+    try{
+        await createUserWithEmailAndPassword(auth, email, pass);
+        alert("Registrado!");
+    } catch(e){ alert(e.message); }
+}
+
+async function loginUser(){
+    const email = document.getElementById("email").value;
+    const pass = document.getElementById("password").value;
+
+    try{
+        await signInWithEmailAndPassword(auth, email, pass);
+        document.getElementById("authContainer").style.display = "none";
+        document.getElementById("searchBar").style.display = "block";
+        document.getElementById("movies").style.display = "grid";
+        document.getElementById("adminBtn").style.display = "flex";
+        loadMovies();
+    } catch(e){ alert(e.message); }
+}
+
+/* CARREGAR FILMES */
+async function loadMovies(){
+    const snap = await getDocs(collection(db, "filmes"));
+    const moviesArea = document.getElementById("movies");
+    moviesArea.innerHTML = "";
+
+    snap.forEach(docu=>{
+        let m = docu.data();
+        moviesArea.innerHTML += `
+        <div class="movie" onclick="window.open('${m.link}','_blank')">
+            <img src="${m.image}">
+            <div class="movie-title">${m.title}</div>
+        </div>`;
+    });
+}
+
+/* FILTRAR */
+function filterMovies(){
+    let q = document.getElementById("searchBar").value.toLowerCase();
+    document.querySelectorAll(".movie").forEach(div=>{
+        div.style.display = div.innerText.toLowerCase().includes(q) ? "block" : "none";
+    });
+}
+
+/* ADMIN */
+function openAdmin(){
+    let pass = prompt("Senha do administrador:");
+    if(pass === "juria@978"){
+        document.getElementById("adminPanel").style.display = "block";
+        loadAdminMovies();
+    } else alert("Senha incorreta!");
+}
+
+function closeAdmin(){
+    document.getElementById("adminPanel").style.display = "none";
+}
+
+/* ADICIONAR FILME */
+async function addMovie(){
+    let title = document.getElementById("title").value;
+    let image = document.getElementById("image").value;
+    let link = document.getElementById("link").value;
+
+    if(!title || !image || !link){ alert("Preencha tudo!"); return; }
+
+    await addDoc(collection(db, "filmes"), {
+        title, image, link
+    });
+
+    alert("Filme adicionado!");
+    loadMovies();
+    loadAdminMovies();
+}
+
+/* LISTAR FILMES NO ADM */
+async function loadAdminMovies(){
+    const snap = await getDocs(collection(db, "filmes"));
+    const area = document.getElementById("adminMoviesContainer");
+    area.innerHTML = "";
+
+    snap.forEach(docu=>{
+        let m = docu.data();
+        area.innerHTML += `
+        <div style="margin:10px 0">
+            ${m.title}
+            <button onclick="deleteMovie('${docu.id}')">Excluir</button>
+        </div>`;
+    });
+}
+
+/* EXCLUIR */
+async function deleteMovie(id){
+    await deleteDoc(doc(db, "filmes", id));
+    alert("Filme removido!");
+    loadMovies();
+    loadAdminMovies();
+}
+</script>
+
+</body>
+</html>
